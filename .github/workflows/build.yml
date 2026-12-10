@@ -4,6 +4,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -26,3 +29,12 @@ jobs:
         with:
           name: duplicate-cleaner-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Publish the APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk duplicate-cleaner.apk
+          gh release create "v1.0.${{ github.run_number }}" duplicate-cleaner.apk \
+            --target "$GITHUB_SHA" \
+            --title "Duplicate Cleaner v1.0.${{ github.run_number }}" \
+            --notes "Android 11+ test build. Download duplicate-cleaner.apk and install it."

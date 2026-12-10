@@ -28,7 +28,7 @@ npm test
 npm run android     # USB ले जोडिएको फोन वा emulator
 ```
 
-APK मात्र चाहिए GitHub को **Actions** → "Build and test" → **Artifacts** बाट download गर्नुहोस्।
+APK मात्र चाहिए GitHub को **Releases** पेजबाट `duplicate-cleaner.apk` download गर्नुहोस्।
 
 iPhone मा build गर्न Mac र Xcode चाहिन्छ (`npm run ios`)।
 
