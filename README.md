@@ -14,6 +14,15 @@ JavaScript (React Native / Expo) मा लेखिएको छ। Android क
 - मिल्दोजुल्दो (similar) फोटो खोज्ने।
 - एल्बममा भएको कपीलाई प्राथमिकता दिने।
 
+## Chrome मा हेर्ने (preview)
+
+```
+npm install
+npm run web
+```
+
+यो हेर्नका लागि मात्र हो: sample वा PC बाट छानेका फोटोमा डुप्लिकेट देखाउँछ, तर PC का फाइल डिलिट गर्दैन।
+
 ## फाइलहरू
 - `App.js`, `src/` — एपको JavaScript
 - `modules/media-trash/` — Android को Java कोड

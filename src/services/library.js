@@ -104,3 +104,4 @@ export async function deleteItems(items) {
   if (ok) items.forEach((x) => removed.add(x.id));
   return removed;
 }
+export const setSampleMode = () => {};

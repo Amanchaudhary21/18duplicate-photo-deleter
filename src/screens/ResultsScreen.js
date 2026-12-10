@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import {
-  Alert,
   Button,
   FlatList,
   Pressable,
@@ -19,6 +18,8 @@ import {
   selectedBytes,
 } from '../core/duplicates';
 import { deleteItems } from '../services/library';
+import { deletedNote, deletedTitle, deleteWarning } from '../services/messages';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import PreviewModal from './PreviewModal';
 
 export default function ResultsScreen({ result, onBack }) {
@@ -27,6 +28,7 @@ export default function ResultsScreen({ result, onBack }) {
   const [videos, setVideos] = useState(false);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState(null);
 
   const shown = groups.filter((g) => g.items[0].isVideo === videos);
   const bytes = formatBytes(selectedBytes(groups, selected));
@@ -44,12 +46,12 @@ export default function ResultsScreen({ result, onBack }) {
       const removed = await deleteItems(items);
       setGroups((current) => removeDeleted(current, removed));
       setSelected((current) => new Set([...current].filter((id) => !removed.has(id))));
-      Alert.alert(
-        removed.size ? `${removed.size} items moved to Trash` : 'Nothing was deleted',
-        removed.size ? 'Empty the Trash to free the space now.' : undefined,
-      );
+      setDialog({
+        title: removed.size ? deletedTitle(removed.size) : 'Nothing was deleted',
+        message: removed.size ? deletedNote : '',
+      });
     } catch (error) {
-      Alert.alert('Delete failed', error.message);
+      setDialog({ title: 'Delete failed', message: error.message });
     } finally {
       setBusy(false);
     }
@@ -60,15 +62,12 @@ export default function ResultsScreen({ result, onBack }) {
     const warning = lost
       ? `\n\nWARNING: in ${lost} group(s) you selected EVERY copy. No copy will be left.`
       : '';
-    Alert.alert(
-      `Delete ${selected.size} items?`,
-      `${bytes} will be moved to Trash / Recently Deleted. If cloud sync is on, ` +
-        `they may also be removed from other devices.${warning}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: remove },
-      ],
-    );
+    setDialog({
+      title: `Delete ${selected.size} items?`,
+      message: `${bytes} ${deleteWarning}${warning}`,
+      confirmLabel: 'Delete',
+      onConfirm: remove,
+    });
   }
 
   return (
@@ -116,6 +115,7 @@ export default function ResultsScreen({ result, onBack }) {
         disabled={busy || selected.size === 0}
         onPress={confirm}
       />
+      <ConfirmDialog dialog={dialog} onClose={() => setDialog(null)} />
       {preview && <PreviewModal {...preview} onClose={() => setPreview(null)} />}
     </View>
   );

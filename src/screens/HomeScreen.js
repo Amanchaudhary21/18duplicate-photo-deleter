@@ -1,8 +1,14 @@
 import { useRef, useState } from 'react';
-import { Button, Linking, StyleSheet, Text, View } from 'react-native';
+import { Button, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { findDuplicates } from '../core/duplicates';
-import { createFingerprinter, loadAll, requestPermission } from '../services/library';
+import {
+  createFingerprinter,
+  loadAll,
+  requestPermission,
+  setSampleMode,
+} from '../services/library';
+import { homeNote } from '../services/messages';
 
 export default function HomeScreen({ onResult }) {
   const [scanning, setScanning] = useState(false);
@@ -11,7 +17,8 @@ export default function HomeScreen({ onResult }) {
   const [denied, setDenied] = useState(false);
   const cancel = useRef(false);
 
-  async function scan() {
+  async function scan(samples = false) {
+    setSampleMode(samples);
     cancel.current = false;
     setScanning(true);
     setMessage('');
@@ -24,6 +31,7 @@ export default function HomeScreen({ onResult }) {
         return;
       }
       const items = await loadAll();
+      if (Platform.OS === 'web' && items.length === 0) return;
       const reader = await createFingerprinter();
       const result = await findDuplicates(items, reader.fingerprint, {
         onProgress: (done, total) => setProgress({ done, total }),
@@ -51,9 +59,17 @@ export default function HomeScreen({ onResult }) {
       ) : (
         <>
           <Text style={styles.text}>
-            Find duplicate photos and videos.{'\n'}Everything stays on your phone.
+            Find duplicate photos and videos.{'\n'}
+            {homeNote}
           </Text>
-          <Button title="Scan" onPress={scan} />
+          {Platform.OS === 'web' ? (
+            <>
+              <Button title="Try with sample photos" onPress={() => scan(true)} />
+              <Button title="Choose photos from this computer" onPress={() => scan(false)} />
+            </>
+          ) : (
+            <Button title="Scan" onPress={() => scan()} />
+          )}
         </>
       )}
       {denied && (
