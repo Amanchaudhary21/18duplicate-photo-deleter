@@ -12,3 +12,8 @@ A website that finds duplicate photos and videos in a folder on your computer (a
 Scanning works in every browser, phones included. Deleting works on a computer in Chrome, Edge and Opera (Firefox, Safari and phone browsers do not let websites delete files).
 
 Files: `index.html`, `style.css`, `app.js`. Hosted with GitHub Pages (Settings > Pages > Deploy from branch `main`, `/ (root)`).
+
+## Checkpoints
+
+- **v2.0 (2026-12-20)**: working website. Folder or photo picking, exact copies and look-alike photos,
+  camera preview files (.LRF/.THM), delete only after OK, live on GitHub Pages.
