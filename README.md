@@ -5,10 +5,9 @@ A website that finds duplicate photos and videos in a folder on your computer (a
 1. Open the website and click **Choose folder**.
 2. Duplicates are shown in groups: **Exact copy** and **Looks the same** (resized or re-saved photos).
 3. Green = keep, red = remove. Click a file to change it.
-4. Click **Merge duplicates**, check the list, and press **OK**. Only then are the extra copies removed
-   (by default they are moved to a `_duplicates_trash` folder so you can bring them back).
+4. Click **Merge duplicates**, check the list, and press **OK**. One copy of each stays and the
+   other copies are deleted from the folder right away.
 
-Works in every browser. Chrome and Edge change the files directly. Other browsers give you a small
-`remove-duplicates.bat` file to run inside the folder.
+Use Google Chrome or Microsoft Edge (other browsers don't let websites delete files).
 
 Files: `index.html`, `style.css`, `app.js`. Hosted with GitHub Pages (Settings > Pages > Deploy from branch `main`, `/ (root)`).

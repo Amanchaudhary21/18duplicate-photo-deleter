@@ -36,3 +36,4 @@ figcaption { padding: 6px; font-size: .8rem; display: grid; gap: 3px; }
 dialog { max-width: 620px; width: calc(100% - 32px); border-radius: 12px; border: 1px solid #ccc; }
 pre { max-height: 220px; overflow: auto; background: #f5f6f8; padding: 8px; font-size: .8rem; white-space: pre-wrap; }
 .buttons { text-align: right; }
+.warn { color: #b91c1c; font-weight: bold; }

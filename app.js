@@ -3,14 +3,13 @@
 // 3. Duplicates are shown in groups.  4. Only after you press OK, the extra copies are removed.
 // Nothing is uploaded: all the work happens inside your browser.
 
-const TRASH = '_duplicates_trash';
 const PHOTO = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'tif', 'tiff', 'jfif'];
 const VIDEO = ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp', 'wmv', 'mts', 'mpg', 'mpeg'];
 const LOOK_ALIKE_LIMIT = 5;   // how many of 64 "look" bits may differ for photos to count as the same
 const PAGE = 50;              // groups shown at a time
 
 const $ = (id) => document.getElementById(id);
-const canChange = 'showDirectoryPicker' in window;  // Chrome & Edge can change files; others can only read
+const canChange = 'showDirectoryPicker' in window;  // only Chrome & Edge let a website delete files
 
 let root = null;       // folder handle (Chrome/Edge)
 let files = [];        // every photo/video found
@@ -58,7 +57,7 @@ async function eachInParallel(items, limit, work) {
 async function readFolder(dir, path) {
   for await (const [name, handle] of dir.entries()) {
     if (handle.kind === 'directory') {
-      if (name === TRASH || name.startsWith('.') || name.startsWith('$')) continue;
+      if (name.startsWith('.') || name.startsWith('$')) continue;
       await readFolder(handle, path + name + '/');
     } else if (kindOf(name)) {
       try {
@@ -329,28 +328,22 @@ function updateCount() {
 
 // ---------- step 4: merge, only after OK ----------
 
-async function merge(mode) {
+async function merge() {
   const list = filesToRemove();
   if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') {
-    return setStatus('The browser did not give permission to change the folder. Nothing was changed.');
+    return setStatus('The browser did not give permission to change the folder. Nothing was deleted.');
   }
   let ok = 0;
   const failed = [];
   for (const item of list) {
     try {
-      if (mode === 'trash') {
-        let target = await root.getDirectoryHandle(TRASH, { create: true });
-        for (const part of item.path.split('/').slice(0, -1)) target = await target.getDirectoryHandle(part, { create: true });
-        const copy = await (await target.getFileHandle(item.name, { create: true })).createWritable();
-        await item.file.stream().pipeTo(copy);   // copy first…
-      }
-      await item.folder.removeEntry(item.name);  // …then remove the original
+      await item.folder.removeEntry(item.name);   // delete the extra copy from its folder
       item.removed = true;
       ok++;
     } catch (err) {
       failed.push(item.path + ' (' + err.message + ')');
     }
-    setStatus(`Merging… ${ok + failed.length} / ${list.length}`, ok + failed.length, list.length);
+    setStatus(`Deleting duplicates… ${ok + failed.length} / ${list.length}`, ok + failed.length, list.length);
   }
 
   for (const g of groups) g.items = g.items.filter((f) => !f.removed);
@@ -358,34 +351,14 @@ async function merge(mode) {
   $('results').innerHTML = '';
   shown = 0;
   showMore();
-  setStatus(`✅ Done. ${ok} extra copies ${mode === 'trash' ? `moved to the "${TRASH}" folder` : 'deleted'}.`
-    + (failed.length ? ` ${failed.length} could not be removed: ${failed.slice(0, 3).join('; ')}` : ''));
-}
-
-// Firefox, Safari etc. can't change files, so they get a script that does the same job.
-function downloadScript(mode) {
-  const quote = (p) => '"' + p.replaceAll('/', '\\').replaceAll('%', '%%') + '"';
-  const lines = ['@echo off', 'chcp 65001 >nul', 'cd /d "%~dp0"'];
-  for (const item of filesToRemove()) {
-    if (mode === 'trash') {
-      const folder = (TRASH + '/' + item.path).split('/').slice(0, -1).join('/');
-      lines.push(`mkdir ${quote(folder)} 2>nul`, `move ${quote(item.path)} ${quote(folder + '/')}`);
-    } else {
-      lines.push(`del ${quote(item.path)}`);
-    }
-  }
-  lines.push('echo Done.', 'pause');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/plain' }));
-  link.download = 'remove-duplicates.bat';
-  link.click();
-  setStatus('Downloaded remove-duplicates.bat. Copy it into the folder you chose and double-click it to finish.');
+  setStatus(`✅ Done. Deleted ${ok} duplicate files. One copy of each was kept.`
+    + (failed.length ? ` ${failed.length} could not be deleted: ${failed.slice(0, 3).join('; ')}` : ''));
 }
 
 // ---------- buttons ----------
 
 $('pick').onclick = async () => {
-  if (!canChange) return $('fallback').click();
+  if (!canChange) return alert('This browser cannot delete files. Please open this website in Google Chrome or Microsoft Edge.');
   try {
     root = await window.showDirectoryPicker({ mode: 'readwrite' });
   } catch (err) {
@@ -394,19 +367,6 @@ $('pick').onclick = async () => {
   }
   $('folder').textContent = 'Folder: ' + root.name;
   scan(() => readFolder(root, ''));
-};
-
-$('fallback').onchange = () => {
-  const picked = [...$('fallback').files];
-  $('fallback').value = '';
-  if (!picked.length) return;
-  $('folder').textContent = 'Folder: ' + picked[0].webkitRelativePath.split('/')[0];
-  scan(async () => {
-    for (const file of picked) {
-      const path = file.webkitRelativePath.split('/').slice(1).join('/');
-      if (kindOf(file.name) && !path.startsWith(TRASH + '/')) files.push({ name: file.name, path, kind: kindOf(file.name), file });
-    }
-  });
 };
 
 $('more').onclick = showMore;
@@ -422,16 +382,14 @@ function tickAll(rule) {
 
 $('merge').onclick = () => {
   const list = filesToRemove();
-  $('confirm-text').textContent = `${list.length} extra copies will be removed. Every file marked "Keep" stays exactly where it is.`;
+  $('confirm-text').textContent = `${list.length} duplicate files will be deleted from your folder. Every file marked "Keep" stays where it is.`;
   $('confirm-list').textContent = list.map((f) => '• ' + f.path).join('\n');
-  $('script-note').hidden = canChange;
   $('confirm').showModal();
 };
 $('cancel').onclick = () => $('confirm').close();
 $('go').onclick = () => {
   $('confirm').close();
-  const mode = document.querySelector('input[name=mode]:checked').value;
-  (canChange ? merge(mode) : Promise.resolve().then(() => downloadScript(mode))).catch(showError);
+  merge().catch(showError);
 };
 
 if (!canChange) $('browser-note').hidden = false;
