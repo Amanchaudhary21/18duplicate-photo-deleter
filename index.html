@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>डुप्लिकेट फोटो खोजक</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>डुप्लिकेट फोटो र भिडियो खोजक</h1>
+  <p>ल्यापटपको फोल्डर छान्नुहोस्। भित्रका सबै फोल्डर जाँचेर उस्तै फोटो/भिडियो देखाउँछ।
+    तपाईंले <b>ठीक छ</b> नभनेसम्म कुनै फाइल छोइँदैन। फोटो कतै अपलोड हुँदैन।</p>
+
+  <p><button id="pick" class="primary">📁 फोल्डर छान्नुहोस्</button> <b id="folder"></b></p>
+  <p id="status"></p>
+
+  <div id="bar" class="bar" hidden>
+    <span id="selection"></span>
+    <button id="merge" class="primary">🔗 मर्ज गर्ने</button>
+  </div>
+
+  <main id="results"></main>
+
+  <dialog id="confirm">
+    <h2>मर्ज गर्ने हो?</h2>
+    <p id="confirm-text"></p>
+    <pre id="confirm-list"></pre>
+    <label><input type="radio" name="mode" value="trash" checked>
+      हटाइने फाइल <b>_duplicates_trash</b> फोल्डरमा सार्ने (पछि फिर्ता ल्याउन मिल्छ)</label><br>
+    <label><input type="radio" name="mode" value="delete"> सधैँका लागि मेटाउने</label>
+    <p class="buttons">
+      <button id="cancel">रद्द</button>
+      <button id="go" class="primary">ठीक छ, मर्ज गर्ने</button>
+    </p>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

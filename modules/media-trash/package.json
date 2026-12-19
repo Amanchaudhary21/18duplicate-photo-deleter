@@ -1,7 +1,0 @@
-{
-  "name": "media-trash",
-  "version": "1.0.0",
-  "description": "Android: SHA-256 of a media item and move to the system Trash (Java).",
-  "main": "index.js",
-  "private": true
-}
