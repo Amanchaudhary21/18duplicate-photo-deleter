@@ -323,7 +323,7 @@ function updateCount() {
   const bytes = list.reduce((sum, f) => sum + f.file.size, 0);
   const ticked = groups.filter((g) => g.merge).length;
   $('selection').textContent = `${ticked} of ${groups.length} groups ticked · ${list.length} extra copies · ${niceSize(bytes)} will be freed`;
-  $('merge').disabled = !list.length;
+  $('merge').disabled = !list.length || !canChange;
 }
 
 // ---------- step 4: merge, only after OK ----------
@@ -358,7 +358,7 @@ async function merge() {
 // ---------- buttons ----------
 
 $('pick').onclick = async () => {
-  if (!canChange) return alert('This browser cannot delete files. Please open this website in Google Chrome or Microsoft Edge.');
+  if (!canChange) return $('fallback').click();   // other browsers: scan and show only
   try {
     root = await window.showDirectoryPicker({ mode: 'readwrite' });
   } catch (err) {
@@ -367,6 +367,20 @@ $('pick').onclick = async () => {
   }
   $('folder').textContent = 'Folder: ' + root.name;
   scan(() => readFolder(root, ''));
+};
+
+// Firefox, Safari…: these browsers can read a folder but never let a website delete files.
+$('fallback').onchange = () => {
+  const picked = [...$('fallback').files];
+  $('fallback').value = '';
+  if (!picked.length) return;
+  $('folder').textContent = 'Folder: ' + picked[0].webkitRelativePath.split('/')[0];
+  scan(async () => {
+    for (const file of picked) {
+      const path = file.webkitRelativePath.split('/').slice(1).join('/');
+      if (kindOf(file.name)) files.push({ name: file.name, path, kind: kindOf(file.name), file });
+    }
+  });
 };
 
 $('more').onclick = showMore;

@@ -8,6 +8,6 @@ A website that finds duplicate photos and videos in a folder on your computer (a
 4. Click **Merge duplicates**, check the list, and press **OK**. One copy of each stays and the
    other copies are deleted from the folder right away.
 
-Use Google Chrome or Microsoft Edge (other browsers don't let websites delete files).
+Scanning works in every browser. Deleting works in Chrome, Edge and Opera (Firefox and Safari do not let websites delete files).
 
 Files: `index.html`, `style.css`, `app.js`. Hosted with GitHub Pages (Settings > Pages > Deploy from branch `main`, `/ (root)`).

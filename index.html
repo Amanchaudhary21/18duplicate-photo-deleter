@@ -6,7 +6,7 @@
   <title>Duplicate Photo &amp; Video Finder</title>
   <link rel="icon" href="data:,">
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <h1>Duplicate Photo &amp; Video Finder</h1>
@@ -18,7 +18,10 @@
   </ol>
   <p class="small">🔒 Your photos never leave your computer. Everything runs inside your browser.</p>
   <p id="browser-note" class="note" hidden>
-    ⚠️ This browser can't delete files. Please open this website in <b>Google Chrome</b> or <b>Microsoft Edge</b>.</p>
+    ⚠️ In this browser you can scan and see the duplicates, but the browser does not allow websites to delete files.
+    To delete them, open this page in <b>Chrome</b>, <b>Edge</b> or <b>Opera</b>.
+    (Brave: turn on <code>brave://flags/#file-system-access-api</code> first.)</p>
+  <input id="fallback" type="file" webkitdirectory multiple hidden>
 
   <p>
     <button id="pick" class="primary big">📁 Choose folder</button>
@@ -51,6 +54,6 @@
     </p>
   </dialog>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
