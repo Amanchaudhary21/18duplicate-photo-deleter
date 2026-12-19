@@ -35,7 +35,7 @@ async function collect(dir, path) {
     } else if (kindOf(name)) {
       const file = await handle.getFile();
       files.push({ id: files.length, name, path: path + name, kind: kindOf(name), handle, dir, file });
-      status(`खोज्दै… ${files.length} फाइल`);
+      status(`Looking for files… ${files.length} found`);
     }
   }
 }
@@ -72,14 +72,14 @@ async function lookHash(item) {
 const differentBits = (a, b) => [...a].filter((bit, i) => bit !== b[i]).length;
 
 // Biggest picture first, then biggest file: that copy is kept by default.
-const best = (a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0) || b.file.size - a.file.size;
+const best = (a, b) => (b.width || 0) * (b.height || 0) - (a.width || 0) * (a.height || 0) || b.file.size - a.file.size || a.path.length - b.path.length;
 
-async function scan() {
+async function scan(findFiles) {
   files = [];
   groups = [];
   $('#results').innerHTML = '';
   $('#bar').hidden = true;
-  await collect(root, '');
+  await findFiles();
 
   // Exact copies: same size first (cheap), then same fingerprint.
   const bySize = {};
@@ -90,11 +90,11 @@ async function scan() {
   const total = maybe.length + photos.length;
   for (const f of maybe) {
     f.hash = await fileHash(f.file).catch(() => null);
-    status(`जाँच्दै… ${++done} / ${total}`);
+    status(`Comparing… ${++done} / ${total}`);
   }
   for (const f of photos) {
     f.look = await lookHash(f).catch(() => null);
-    status(`जाँच्दै… ${++done} / ${total}`);
+    status(`Comparing… ${++done} / ${total}`);
   }
 
   // Put files that match into the same group.
@@ -126,21 +126,21 @@ async function scan() {
     g.keep = new Set([g.items[0]]);
     return g;
   });
-  status(`${files.length} फाइल जाँचियो। ${groups.length} समूह डुप्लिकेट भेटियो।`);
+  status(`Checked ${files.length} files. Found ${groups.length} groups of duplicates.`);
   show();
 }
 
 // 4. Show the groups.
 function show() {
   const box = $('#results');
-  box.innerHTML = groups.length ? '' : '<p class="empty">कुनै डुप्लिकेट भेटिएन 🎉</p>';
+  box.innerHTML = groups.length ? '' : '<p class="empty">No duplicates found 🎉</p>';
   for (const g of groups) {
     const section = document.createElement('section');
     section.className = 'group' + (g.merge ? '' : ' off');
     section.innerHTML = `<div class="group-head">
-        <label><input type="checkbox" ${g.merge ? 'checked' : ''}> मर्ज गर्ने</label>
-        <span class="badge ${g.similar ? 'similar' : ''}">${g.similar ? 'उस्तै देखिने' : 'हुबहु उस्तै'}</span>
-        <span class="info">${g.items.length} वटा</span>
+        <label><input type="checkbox" ${g.merge ? 'checked' : ''}> Merge this group</label>
+        <span class="badge ${g.similar ? 'similar' : ''}">${g.similar ? 'Looks the same' : 'Exact copy'}</span>
+        <span class="info">${g.items.length} files</span>
       </div><div class="items"></div>`;
     section.querySelector('input').onchange = (e) => {
       g.merge = e.target.checked;
@@ -169,10 +169,10 @@ function card(g, item) {
   const paint = () => {
     const keep = g.keep.has(item);
     el.className = 'card ' + (keep ? 'keep' : 'remove');
-    btn.textContent = keep ? '✓ राख्ने' : '✕ हटाउने';
+    btn.textContent = keep ? '✓ Keep' : '✕ Remove';
   };
   btn.onclick = () => {
-    if (g.keep.has(item) && g.keep.size === 1) return alert('कम्तीमा एउटा फाइल राख्नैपर्छ।');
+    if (g.keep.has(item) && g.keep.size === 1) return alert('You must keep at least one file in each group.');
     g.keep.has(item) ? g.keep.delete(item) : g.keep.add(item);
     paint();
     count();
@@ -186,13 +186,13 @@ const toRemove = () => groups.filter((g) => g.merge).flatMap((g) => g.items.filt
 function count() {
   const list = toRemove();
   const bytes = list.reduce((sum, i) => sum + i.file.size, 0);
-  $('#selection').textContent = `${list.length} फाइल हटाइनेछ · ${size(bytes)} खाली हुन्छ`;
+  $('#selection').textContent = `${list.length} files will be removed · ${size(bytes)} freed`;
   $('#merge').disabled = !list.length;
 }
 
 // 5. Merge only after you press OK.
 async function merge(mode) {
-  if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') return status('अनुमति दिइएन। केही हटाइएन।');
+  if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') return status('Permission was not given. Nothing was changed.');
   const list = toRemove();
   let ok = 0;
   const failed = [];
@@ -206,7 +206,7 @@ async function merge(mode) {
       }
       await item.dir.removeEntry(item.name);
       ok++;
-      status(`मर्ज गर्दै… ${ok} / ${list.length}`);
+      status(`Merging… ${ok} / ${list.length}`);
     } catch (err) {
       failed.push(item.path);
     }
@@ -215,30 +215,69 @@ async function merge(mode) {
     .map((g) => ({ ...g, items: g.items.filter((i) => !list.includes(i) || failed.includes(i.path)) }))
     .filter((g) => g.items.length > 1);
   show();
-  status(`✅ ${ok} फाइल ${mode === 'trash' ? `"${TRASH}" फोल्डरमा सारियो` : 'मेटियो'}।` +
-    (failed.length ? ` ${failed.length} फाइल हटाउन सकिएन।` : ''));
+  status(`✅ ${ok} files ${mode === 'trash' ? `moved to the "${TRASH}" folder` : 'deleted'}.` +
+    (failed.length ? ` ${failed.length} files could not be removed.` : ''));
 }
 
 // Buttons
+// Chrome/Edge can read AND change the folder. Other browsers can only read it.
+const canChange = !!window.showDirectoryPicker;
+
 $('#pick').onclick = async () => {
-  if (!window.showDirectoryPicker) return alert('कृपया Chrome वा Edge मा खोल्नुहोस्।');
+  if (!canChange) return $('#fallback').click();
   try {
     root = await window.showDirectoryPicker({ mode: 'readwrite' });
   } catch {
     return;
   }
   $('#folder').textContent = root.name;
-  scan();
+  scan(() => collect(root, ''));
+};
+
+$('#fallback').onchange = (e) => {
+  const picked = [...e.target.files];
+  if (!picked.length) return;
+  $('#folder').textContent = picked[0].webkitRelativePath.split('/')[0];
+  scan(async () => {
+    for (const file of picked) {
+      const path = file.webkitRelativePath.split('/').slice(1).join('/');
+      if (kindOf(file.name) && !path.startsWith(TRASH + '/')) {
+        files.push({ id: files.length, name: file.name, path, kind: kindOf(file.name), file });
+      }
+    }
+  });
 };
 
 $('#merge').onclick = () => {
   const list = toRemove();
-  $('#confirm-text').textContent = `${list.length} फाइल हटाइनेछ। "राख्ने" भनिएको फाइल जस्ताको तस्तै रहन्छ।`;
+  $('#confirm-text').textContent = `${list.length} files will be removed. The files marked "Keep" stay exactly where they are.`;
   $('#confirm-list').textContent = list.map((i) => '• ' + i.path).join('\n');
+  $('#script-note').hidden = canChange;
   $('#confirm').showModal();
 };
 $('#cancel').onclick = () => $('#confirm').close();
 $('#go').onclick = () => {
   $('#confirm').close();
-  merge(document.querySelector('input[name=mode]:checked').value);
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  canChange ? merge(mode) : downloadScript(mode);
 };
+
+// Other browsers: build a Windows script that does the merge when you run it in the folder.
+function downloadScript(mode) {
+  const q = (p) => '"' + p.replaceAll('/', '\\').replaceAll('%', '%%') + '"';
+  const lines = ['@echo off', 'chcp 65001 >nul', 'cd /d "%~dp0"'];
+  for (const item of toRemove()) {
+    if (mode === 'trash') {
+      const folder = (TRASH + '/' + item.path).split('/').slice(0, -1).join('/');
+      lines.push(`mkdir ${q(folder)} 2>nul`, `move ${q(item.path)} ${q(folder + '/')}`);
+    } else {
+      lines.push(`del ${q(item.path)}`);
+    }
+  }
+  lines.push('echo Done.', 'pause');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/plain' }));
+  a.download = 'remove-duplicates.bat';
+  a.click();
+  status('Downloaded remove-duplicates.bat. Put it in the folder you chose and double-click it.');
+}
