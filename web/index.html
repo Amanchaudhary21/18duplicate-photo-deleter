@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duplicate Photo Finder · डुप्लिकेट फोटो खोजक</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖼️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>डुप्लिकेट फोटो र भिडियो खोजक</h1>
+    <p>ल्यापटपको एउटा फोल्डर छान्नुहोस्। भित्रका सबै सब-फोल्डर जाँचेर उस्तै फोटो/भिडियो देखाउँछ।
+      तपाईंले <b>ठीक छ</b> नभनेसम्म कुनै फाइल छोइँदैन।</p>
+    <p class="private">🔒 सबै काम तपाईंकै ब्राउजरभित्र हुन्छ। फोटो कतै अपलोड हुँदैन।</p>
+  </header>
+
+  <section class="controls">
+    <button id="pick" class="primary">📁 फोल्डर छान्नुहोस्</button>
+    <span id="folder" class="folder"></span>
+    <input id="fallback" type="file" webkitdirectory multiple hidden>
+    <label><input id="similar" type="checkbox" checked> उस्तै देखिने फोटो पनि खोज्ने (resize/re-save गरेका)</label>
+    <label title="सानो = कडा (लगभग हुबहु मात्र), ठूलो = खुकुलो">
+      मिल्नुपर्ने हद: <input id="threshold" type="range" min="0" max="12" value="6"> <span id="threshold-val">6</span>
+    </label>
+  </section>
+  <p id="browser-note" class="warn" hidden>
+    यो ब्राउजरले फोल्डरका फाइल हटाउन दिँदैन। डुप्लिकेट हेर्न मिल्छ, तर मर्ज गर्न <b>Chrome</b> वा <b>Edge</b> प्रयोग गर्नुहोस्।
+  </p>
+
+  <progress id="progress" hidden></progress>
+  <p id="status" class="status" aria-live="polite"></p>
+  <p id="summary" class="summary" hidden></p>
+
+  <div id="actionbar" class="actionbar" hidden>
+    <div class="bulk">
+      <button id="all-exact">हुबहु उस्तै सबै छान्ने</button>
+      <button id="all">सबै छान्ने</button>
+      <button id="none">कुनै नछान्ने</button>
+    </div>
+    <span id="selection"></span>
+    <button id="merge" class="primary">🔗 छानेकालाई मर्ज गर्ने</button>
+    <span id="readonly-note" class="warn" hidden>मर्ज गर्न Chrome वा Edge मा खोल्नुहोस्।</span>
+  </div>
+
+  <main id="results"></main>
+
+  <template id="group-tpl">
+    <section class="group">
+      <div class="group-head">
+        <label><input type="checkbox" class="include"> मर्ज गर्ने</label>
+        <span class="badge"></span>
+        <span class="info"></span>
+      </div>
+      <div class="items"></div>
+    </section>
+  </template>
+
+  <dialog id="confirm">
+    <h2>मर्ज गर्ने हो?</h2>
+    <p id="confirm-text"></p>
+    <pre id="confirm-list"></pre>
+    <fieldset>
+      <label><input type="radio" name="mode" value="trash" checked>
+        <b>सुरक्षित:</b> हटाइने कपीहरू <code>_duplicates_trash</code> फोल्डरमा सार्ने (पछि फिर्ता ल्याउन मिल्छ)</label>
+      <label><input type="radio" name="mode" value="delete">
+        <b>स्थायी रूपमा मेटाउने</b> (Recycle Bin मा पनि जाँदैन)</label>
+    </fieldset>
+    <div class="dialog-buttons">
+      <button id="cancel">रद्द गर्ने</button>
+      <button id="go" class="primary">ठीक छ, मर्ज गर्ने</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
