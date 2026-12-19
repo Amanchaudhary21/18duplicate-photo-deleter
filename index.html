@@ -6,25 +6,27 @@
   <title>Duplicate Photo &amp; Video Finder</title>
   <link rel="icon" href="data:,">
   <style>[hidden] { display: none !important; }</style>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <h1>Duplicate Photo &amp; Video Finder</h1>
 
   <ol class="steps">
-    <li><b>Choose a folder</b> on your computer. Every folder inside it is checked too.</li>
+    <li><b>Choose a folder</b> (every folder inside it is checked too), or <b>choose photos</b> one by one – select as many as you like, even thousands.</li>
     <li>Duplicate photos and videos are shown in groups. <span class="green">Green = keep</span>, <span class="red">red = remove</span>. Click a file to change it.</li>
     <li>Press <b>Merge duplicates</b> and then <b>OK</b>. One copy of each stays, and the other copies are deleted from your folder right away.</li>
   </ol>
   <p class="small">🔒 Your photos never leave your computer. Everything runs inside your browser.</p>
   <p id="browser-note" class="note" hidden>
-    ⚠️ In this browser you can scan and see the duplicates, but the browser does not allow websites to delete files.
-    To delete them, open this page in <b>Chrome</b>, <b>Edge</b> or <b>Opera</b>.
+    ⚠️ On this browser or phone you can find and see the duplicates, but it does not allow websites to delete files.
+    To delete them, open this page on a computer in <b>Chrome</b>, <b>Edge</b> or <b>Opera</b>.
     (Brave: turn on <code>brave://flags/#file-system-access-api</code> first.)</p>
   <input id="fallback" type="file" webkitdirectory multiple hidden>
+  <input id="photo-input" type="file" multiple accept="image/*,video/*,.lrf,.thm" hidden>
 
   <p>
     <button id="pick" class="primary big">📁 Choose folder</button>
+    <button id="pick-files" class="primary big">🖼️ Choose photos</button>
     <b id="folder"></b>
   </p>
   <progress id="progress" hidden></progress>
@@ -54,6 +56,6 @@
     </p>
   </dialog>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

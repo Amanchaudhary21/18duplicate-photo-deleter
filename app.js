@@ -6,10 +6,12 @@
 const PHOTO = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'tif', 'tiff', 'jfif'];
 const VIDEO = ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm', '3gp', 'wmv', 'mts', 'mpg', 'mpeg'];
 const LOOK_ALIKE_LIMIT = 5;   // how many of 64 "look" bits may differ for photos to count as the same
+const JUNK = ['lrf', 'thm'];   // camera preview files (DJI .LRF, GoPro .THM) that photo apps can't open
 const PAGE = 50;              // groups shown at a time
 
 const $ = (id) => document.getElementById(id);
-const canChange = 'showDirectoryPicker' in window;  // only Chrome & Edge let a website delete files
+const canChange = 'showDirectoryPicker' in window;  // only Chrome, Edge & Opera on a computer let a website delete files
+const canDelete = (item) => !!(item.folder || item.handle);
 
 let root = null;       // folder handle (Chrome/Edge)
 let files = [];        // every photo/video found
@@ -22,6 +24,7 @@ function kindOf(name) {
   const ext = name.toLowerCase().split('.').pop();
   if (PHOTO.includes(ext)) return 'photo';
   if (VIDEO.includes(ext)) return 'video';
+  if (JUNK.includes(ext)) return 'junk';
   return null;
 }
 
@@ -144,10 +147,13 @@ async function scan(findFiles) {
   $('bar').hidden = true;
   $('more').hidden = true;
   $('pick').disabled = true;
+  $('pick-files').disabled = true;
   try {
     setStatus('Finding files…');
     await findFiles();
-    if (!files.length) return setStatus('No photos or videos were found in this folder.');
+    if (!files.length) return setStatus('No photos or videos were found.');
+    const junk = files.filter((f) => f.kind === 'junk');
+    files = files.filter((f) => f.kind !== 'junk');
 
     // Only files with exactly the same size can be exact copies, so only those are fingerprinted.
     const bySize = new Map();
@@ -206,17 +212,21 @@ async function scan(findFiles) {
       g.merge = !g.similar;   // exact copies are ticked; look-alike photos wait for you to check them
     }
     groups.sort((a, b) => a.similar - b.similar || b.items.length - a.items.length);
-
     const exact = groups.filter((g) => !g.similar).length;
-    setStatus(groups.length
-      ? `Checked ${files.length} files. Found ${exact} groups of exact copies and ${groups.length - exact} groups of photos that look the same.`
-      : `Checked ${files.length} files. No duplicates found 🎉`);
+    const similar = groups.length - exact;
+    // Files that can't be opened go first, in one group, all marked for removal.
+    if (junk.length) groups.unshift({ junk: true, items: junk, keep: new Set(), merge: true });
+
+    setStatus(`Checked ${files.length + junk.length} files. Found ${exact} groups of exact copies, ${similar} groups of photos that look the same`
+      + (junk.length ? ` and ${junk.length} preview files that can't be opened.` : '.')
+      + (groups.length ? '' : ' Nothing to clean up 🎉'));
     shown = 0;
     showMore();
   } catch (err) {
     showError(err);
   } finally {
     $('pick').disabled = false;
+    $('pick-files').disabled = false;
   }
 }
 
@@ -246,10 +256,11 @@ function groupView(g) {
     section.classList.toggle('off', !g.merge);
     updateCount();
   };
-  label.append(box, ' Merge this group');
+  label.append(box, g.junk ? ' Delete these' : ' Merge this group');
   const badge = document.createElement('span');
-  badge.className = 'badge' + (g.similar ? ' similar' : '');
-  badge.textContent = g.similar ? 'Looks the same – please check' : 'Exact copy';
+  badge.className = 'badge' + (g.similar ? ' similar' : '') + (g.junk ? ' junk' : '');
+  badge.textContent = g.junk ? "Files that can't be opened (.LRF / .THM camera previews)"
+    : g.similar ? 'Looks the same – please check' : 'Exact copy';
   const info = document.createElement('span');
   info.className = 'info';
   info.textContent = `${g.items.length} files`;
@@ -265,7 +276,11 @@ function groupView(g) {
 function fileCard(g, item) {
   const card = document.createElement('figure');
   let preview;
-  if (item.kind === 'photo') {
+  if (item.kind === 'junk') {
+    preview = document.createElement('div');
+    preview.className = 'nopreview';
+    preview.textContent = item.name.split('.').pop().toUpperCase() + ' file (cannot be opened)';
+  } else if (item.kind === 'photo') {
     preview = document.createElement('img');
     preview.loading = 'lazy';
     preview.onerror = () => {
@@ -280,8 +295,10 @@ function fileCard(g, item) {
     preview.controls = true;
     preview.muted = true;
   }
-  item.url ||= URL.createObjectURL(item.file);
-  preview.src = item.kind === 'video' ? item.url + '#t=0.5' : item.url;
+  if (item.kind !== 'junk') {
+    item.url ||= URL.createObjectURL(item.file);
+    preview.src = item.kind === 'video' ? item.url + '#t=0.5' : item.url;
+  }
 
   const caption = document.createElement('figcaption');
   const path = document.createElement('span');
@@ -300,7 +317,7 @@ function fileCard(g, item) {
   };
   button.onclick = () => {
     if (g.keep.has(item)) {
-      if (g.keep.size === 1) return alert('Each group must keep at least one file.');
+      if (g.keep.size === 1 && !g.junk) return alert('Each group must keep at least one file.');
       g.keep.delete(item);
     } else {
       g.keep.add(item);
@@ -322,22 +339,28 @@ function updateCount() {
   const list = filesToRemove();
   const bytes = list.reduce((sum, f) => sum + f.file.size, 0);
   const ticked = groups.filter((g) => g.merge).length;
-  $('selection').textContent = `${ticked} of ${groups.length} groups ticked · ${list.length} extra copies · ${niceSize(bytes)} will be freed`;
-  $('merge').disabled = !list.length || !canChange;
+  $('selection').textContent = `${ticked} of ${groups.length} groups ticked · ${list.length} files to delete · ${niceSize(bytes)} will be freed`;
+  $('merge').disabled = !list.some(canDelete);
 }
 
 // ---------- step 4: merge, only after OK ----------
 
 async function merge() {
-  const list = filesToRemove();
-  if ((await root.requestPermission({ mode: 'readwrite' })) !== 'granted') {
-    return setStatus('The browser did not give permission to change the folder. Nothing was deleted.');
+  const list = filesToRemove().filter(canDelete);
+  const asked = new Set();
+  for (const h of list.map((f) => (f.folder ? root : f.handle))) {
+    if (asked.has(h)) continue;
+    asked.add(h);
+    if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') {
+      return setStatus('The browser did not give permission to delete. Nothing was deleted.');
+    }
   }
   let ok = 0;
   const failed = [];
   for (const item of list) {
     try {
-      await item.folder.removeEntry(item.name);   // delete the extra copy from its folder
+      if (item.folder) await item.folder.removeEntry(item.name);   // delete the extra copy from its folder
+      else await item.handle.remove();                             // a photo picked one by one
       item.removed = true;
       ok++;
     } catch (err) {
@@ -347,11 +370,11 @@ async function merge() {
   }
 
   for (const g of groups) g.items = g.items.filter((f) => !f.removed);
-  groups = groups.filter((g) => g.items.length > 1);
+  groups = groups.filter((g) => g.items.length > (g.junk ? 0 : 1));
   $('results').innerHTML = '';
   shown = 0;
   showMore();
-  setStatus(`✅ Done. Deleted ${ok} duplicate files. One copy of each was kept.`
+  setStatus(`✅ Done. Deleted ${ok} files. One copy of each photo/video was kept.`
     + (failed.length ? ` ${failed.length} could not be deleted: ${failed.slice(0, 3).join('; ')}` : ''));
 }
 
@@ -383,6 +406,39 @@ $('fallback').onchange = () => {
   });
 };
 
+// "Choose photos": pick files instead of a folder (also works on phones).
+$('pick-files').onclick = async () => {
+  if (!('showOpenFilePicker' in window)) return $('photo-input').click();
+  let handles;
+  try {
+    handles = await window.showOpenFilePicker({ multiple: true, types: [{ description: 'Photos and videos',
+      accept: { 'image/*': PHOTO.map((e) => '.' + e), 'video/*': VIDEO.map((e) => '.' + e), 'application/octet-stream': JUNK.map((e) => '.' + e) } }] });
+  } catch (err) {
+    if (err.name !== 'AbortError') showError(err);
+    return;
+  }
+  const deletable = handles.length && 'remove' in handles[0];
+  $('folder').textContent = `${handles.length} files chosen`;
+  scan(async () => {
+    for (const handle of handles) {
+      const file = await handle.getFile();
+      if (kindOf(file.name)) files.push({ name: file.name, path: file.name, kind: kindOf(file.name), file, handle: deletable ? handle : null });
+    }
+  });
+};
+
+$('photo-input').onchange = () => {
+  const picked = [...$('photo-input').files];
+  $('photo-input').value = '';
+  if (!picked.length) return;
+  $('folder').textContent = `${picked.length} files chosen`;
+  scan(async () => {
+    for (const file of picked) {
+      if (kindOf(file.name)) files.push({ name: file.name, path: file.name, kind: kindOf(file.name), file });
+    }
+  });
+};
+
 $('more').onclick = showMore;
 $('tick-exact').onclick = () => tickAll((g) => !g.similar);
 $('tick-all').onclick = () => tickAll(() => true);
@@ -395,8 +451,8 @@ function tickAll(rule) {
 }
 
 $('merge').onclick = () => {
-  const list = filesToRemove();
-  $('confirm-text').textContent = `${list.length} duplicate files will be deleted from your folder. Every file marked "Keep" stays where it is.`;
+  const list = filesToRemove().filter(canDelete);
+  $('confirm-text').textContent = `${list.length} files will be deleted. Every file marked "Keep" stays where it is.`;
   $('confirm-list').textContent = list.map((f) => '• ' + f.path).join('\n');
   $('confirm').showModal();
 };
