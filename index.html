@@ -3,38 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Duplicate Photo Finder</title>
+  <title>Duplicate Photo &amp; Video Finder</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <h1>Duplicate Photo &amp; Video Finder</h1>
-  <p>Pick a folder on your computer. Every folder inside it is checked, and photos and videos
-    that are the same are shown together. <b>Nothing is changed until you press OK.</b>
-    Your photos never leave your computer.</p>
 
-  <p><button id="pick" class="primary">📁 Choose folder</button> <b id="folder"></b></p>
+  <ol class="steps">
+    <li><b>Choose a folder</b> on your computer. Every folder inside it is checked too.</li>
+    <li>Duplicate photos and videos are shown in groups. <span class="green">Green = keep</span>, <span class="red">red = remove</span>. Click a file to change it.</li>
+    <li>Press <b>Merge duplicates</b> and then <b>OK</b>. Only then is anything changed: one copy stays, the extra copies are removed.</li>
+  </ol>
+  <p class="small">🔒 Your photos never leave your computer. Everything runs inside your browser.</p>
+  <p id="browser-note" class="note" hidden>
+    Tip: in <b>Chrome</b> or <b>Edge</b> the website removes the copies by itself.
+    In this browser you will get a small file to run instead.</p>
+
+  <p>
+    <button id="pick" class="primary big">📁 Choose folder</button>
+    <b id="folder"></b>
+  </p>
   <input id="fallback" type="file" webkitdirectory multiple hidden>
+  <progress id="progress" hidden></progress>
   <p id="status"></p>
 
   <div id="bar" class="bar" hidden>
+    <span class="ticks">
+      <button id="tick-exact">Tick exact copies</button>
+      <button id="tick-all">Tick all</button>
+      <button id="tick-none">Untick all</button>
+    </span>
     <span id="selection"></span>
     <button id="merge" class="primary">🔗 Merge duplicates</button>
   </div>
 
   <main id="results"></main>
+  <p><button id="more" hidden></button></p>
 
   <dialog id="confirm">
     <h2>Merge these duplicates?</h2>
     <p id="confirm-text"></p>
     <pre id="confirm-list"></pre>
     <label><input type="radio" name="mode" value="trash" checked>
-      Move the extra copies to a <b>_duplicates_trash</b> folder (you can bring them back)</label><br>
-    <label><input type="radio" name="mode" value="delete"> Delete them permanently</label>
+      <b>Safe:</b> move the extra copies into a <b>_duplicates_trash</b> folder (you can bring them back)</label><br>
+    <label><input type="radio" name="mode" value="delete"> Delete the extra copies permanently</label>
     <p id="script-note" class="note" hidden>
-      This browser can't change files itself. You'll get a small file called
-      <b>remove-duplicates.bat</b>. Put it in the folder you chose and double-click it.
-      (Chrome and Edge can do it directly, without this step.)</p>
+      This browser can't change files itself. You'll get a file called <b>remove-duplicates.bat</b>.
+      Copy it into the folder you chose and double-click it.</p>
     <p class="buttons">
       <button id="cancel">Cancel</button>
       <button id="go" class="primary">OK, merge</button>
